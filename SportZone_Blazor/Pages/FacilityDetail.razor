@@ -1,8 +1,10 @@
 @page "/facility/{FacilityId:int}"
 
 @using SportZone_Blazor.Models
+@using SportZone_Blazor.Services
 @inject IFacilityService FacilityService
 @inject NavigationManager NavigationManager
+@inject ApiSettings ApiSettings
 
 <PageTitle>@PageTitleText</PageTitle>
 
@@ -241,11 +243,11 @@
         ? $"{name} - SportZone"
         : "Thông tin cơ sở - SportZone";
 
-    private string PrimaryImage => _facility?.ImageUrls.FirstOrDefault()
-        ?? "https://placehold.co/1200x600?text=SportZone";
+    private string PrimaryImage => ImageUrlHelper.Resolve(_facility?.ImageUrls.FirstOrDefault(), ApiSettings.BaseUrl);
 
     private IEnumerable<string> SecondaryImages =>
-        _facility?.ImageUrls.Skip(1).Take(4) ?? Array.Empty<string>();
+        (_facility?.ImageUrls.Skip(1).Take(4) ?? Array.Empty<string>())
+            .Select(url => ImageUrlHelper.Resolve(url, ApiSettings.BaseUrl));
 
     private string MapUrl => string.IsNullOrWhiteSpace(_facility?.Address)
         ? "https://maps.google.com"

@@ -1,8 +1,10 @@
 @page "/"
+@using SportZone_Blazor.Models
 @using SportZone_Blazor.Services
 
 @inject IFacilityService FacilityService
 @inject NavigationManager NavigationManager
+@inject ApiSettings ApiSettings
 
 <PageTitle>SportZone - Đặt Sân Thể Thao</PageTitle>
 
@@ -43,8 +45,8 @@
             @foreach (var facility in _featured)
             {
                 <div class="facility-card" @onclick="@(() => NavigateToFacility(facility.FacilityId))">
-                    <img src="@(facility.ImageUrls.FirstOrDefault() ?? "https://placehold.co/600x400?text=SportZone")" 
-                         alt="@facility.Name" 
+                    <img src="@ImageUrlHelper.Resolve(facility.ImageUrls.FirstOrDefault(), ApiSettings.BaseUrl)"
+                         alt="@facility.Name"
                          loading="lazy" />
                     <div class="facility-card-body">
                         <h3>@facility.Name</h3>

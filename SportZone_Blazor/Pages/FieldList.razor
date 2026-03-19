@@ -17,14 +17,14 @@
     <div class="field-list-header">
         <div class="container">
             <h1>Tìm sân thể thao</h1>
-            
-            <!-- Search and Filter Bar -->
+
+            <!-- Search Bar -->
             <div class="search-filter-bar">
                 <form class="search-form" @onsubmit="OnSearchSubmitted" @onsubmit:preventDefault>
-                    <input @bind="_searchTerm" 
-                           @bind:event="oninput" 
-                           type="search" 
-                           placeholder="Tìm kiếm theo tên, địa điểm..." 
+                    <input @bind="_searchTerm"
+                           @bind:event="oninput"
+                           type="search"
+                           placeholder="Tìm kiếm theo tên, địa điểm..."
                            class="search-input" />
                     <button type="submit" class="search-button">
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -35,17 +35,25 @@
                 </form>
 
                 <div class="filter-section">
-                    <select class="filter-select" value="@_selectedCategory" @onchange="OnFilterChanged">
-                        <option value="all">Tất cả loại sân</option>
-                        @foreach (var category in _availableCategories)
+                    <button type="button" class="filter-toggle-btn @(_showAdvancedFilters ? "active" : "")" @onclick="ToggleAdvancedFilters">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <line x1="4" y1="6" x2="20" y2="6"/>
+                            <line x1="4" y1="12" x2="20" y2="12"/>
+                            <line x1="4" y1="18" x2="20" y2="18"/>
+                            <circle cx="8" cy="6" r="2" fill="currentColor"/>
+                            <circle cx="16" cy="12" r="2" fill="currentColor"/>
+                            <circle cx="10" cy="18" r="2" fill="currentColor"/>
+                        </svg>
+                        Bộ lọc
+                        @if (_activeFilterCount > 0)
                         {
-                            <option value="@category">@category</option>
+                            <span class="filter-badge">@_activeFilterCount</span>
                         }
-                    </select>
+                    </button>
 
                     <div class="view-toggle">
-                        <button type="button" 
-                                class="view-btn @(_isGridView ? "active" : "")" 
+                        <button type="button"
+                                class="view-btn @(_isGridView ? "active" : "")"
                                 @onclick="(() => SetViewMode(true))"
                                 title="Lưới">
                             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -55,8 +63,8 @@
                                 <rect x="3" y="14" width="7" height="7"/>
                             </svg>
                         </button>
-                        <button type="button" 
-                                class="view-btn @(!_isGridView ? "active" : "")" 
+                        <button type="button"
+                                class="view-btn @(!_isGridView ? "active" : "")"
                                 @onclick="(() => SetViewMode(false))"
                                 title="Danh sách">
                             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -71,6 +79,75 @@
                     </div>
                 </div>
             </div>
+
+            <!-- Advanced Filters Panel -->
+            @if (_showAdvancedFilters)
+            {
+                <div class="advanced-filters">
+                    <div class="advanced-filters__grid">
+                        <!-- Loại sân -->
+                        <div class="filter-group">
+                            <label>Loại sân</label>
+                            <select class="filter-control" value="@_selectedCategory" @onchange="OnCategoryChanged">
+                                <option value="all">Tất cả loại sân</option>
+                                @foreach (var category in _availableCategories)
+                                {
+                                    <option value="@category">@category</option>
+                                }
+                            </select>
+                        </div>
+
+                        <!-- Quận / Huyện -->
+                        <div class="filter-group">
+                            <label>Quận / Huyện</label>
+                            <select class="filter-control" value="@_selectedDistrict" @onchange="OnDistrictChanged">
+                                <option value="all">Tất cả quận/huyện</option>
+                                @foreach (var district in _availableDistricts)
+                                {
+                                    <option value="@district">@district</option>
+                                }
+                            </select>
+                        </div>
+
+                        <!-- Giờ mở cửa -->
+                        <div class="filter-group">
+                            <label>Giờ mở cửa</label>
+                            <div class="filter-time-range">
+                                <input type="time" class="filter-control" value="@_filterOpenFrom" @onchange="OnOpenFromChanged" />
+                                <span>-</span>
+                                <input type="time" class="filter-control" value="@_filterOpenTo" @onchange="OnOpenToChanged" />
+                            </div>
+                        </div>
+
+                        <!-- Đang mở cửa -->
+                        <div class="filter-group">
+                            <label class="filter-checkbox">
+                                <input type="checkbox" @bind="_onlyCurrentlyOpen" @bind:after="OnFilterApplied" />
+                                <span>Chỉ hiện sân đang mở</span>
+                            </label>
+                        </div>
+
+                        <!-- Sắp xếp -->
+                        <div class="filter-group">
+                            <label>Sắp xếp</label>
+                            <select class="filter-control" value="@_sortBy" @onchange="OnSortChanged">
+                                <option value="name">Tên A-Z</option>
+                                <option value="name_desc">Tên Z-A</option>
+                                <option value="district">Quận/Huyện</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="advanced-filters__actions">
+                        @if (_activeFilterCount > 0)
+                        {
+                            <button type="button" class="btn-clear-filters" @onclick="ClearAllFilters">
+                                Xóa bộ lọc (@_activeFilterCount)
+                            </button>
+                        }
+                    </div>
+                </div>
+            }
         </div>
     </div>
 
@@ -96,12 +173,16 @@
                 <div class="empty-state">
                     <h2>Không tìm thấy sân</h2>
                     <p>Vui lòng thử điều chỉnh từ khóa tìm kiếm hoặc bộ lọc.</p>
+                    @if (_activeFilterCount > 0)
+                    {
+                        <button type="button" class="btn-clear-filters" style="margin-top:1rem" @onclick="ClearAllFilters">Xóa bộ lọc</button>
+                    }
                 </div>
             }
             else
             {
                 <div class="results-summary">
-                    <p>@(_loading ? "Đang tải..." : $"Tìm thấy {_filteredFacilities.Count} sân phù hợp")</p>
+                    <p>Tìm thấy @_filteredFacilities.Count sân phù hợp</p>
                 </div>
 
                 <div class="@(_isGridView ? "fields-grid" : "fields-list")">
@@ -114,8 +195,8 @@
                 @if (_totalPages > 1)
                 {
                     <nav class="pagination">
-                        <button class="pagination-btn" 
-                                @onclick="(() => ChangePage(_currentPage - 1))" 
+                        <button class="pagination-btn"
+                                @onclick="(() => ChangePage(_currentPage - 1))"
                                 disabled="@(_currentPage == 1)">
                             &#60;
                         </button>
@@ -128,15 +209,15 @@
                             }
                             else
                             {
-                                <button class="pagination-btn @(page == _currentPage ? "active" : "")" 
-                                        @onclick="(() => ChangePage(page))"> 
+                                <button class="pagination-btn @(page == _currentPage ? "active" : "")"
+                                        @onclick="(() => ChangePage(page))">
                                     @(page)
-                                </button> 
+                                </button>
                             }
                         }
 
-                        <button class="pagination-btn" 
-                                @onclick="(() => ChangePage(_currentPage + 1))" 
+                        <button class="pagination-btn"
+                                @onclick="(() => ChangePage(_currentPage + 1))"
                                 disabled="@(_currentPage == _totalPages)">
                             &#62;
                         </button>
@@ -153,6 +234,7 @@
     private IEnumerable<FacilitySummaryModel> _pagedFacilities => _filteredFacilities.Skip((_currentPage - 1) * PageSize).Take(PageSize);
 
     private HashSet<string> _availableCategories = new(StringComparer.OrdinalIgnoreCase);
+    private List<string> _availableDistricts = new();
 
     private const int PageSize = 9;
     private int _currentPage = 1;
@@ -163,6 +245,14 @@
 
     private string _searchTerm = string.Empty;
     private string _selectedCategory = "all";
+    private string _selectedDistrict = "all";
+    private bool _onlyCurrentlyOpen;
+    private string _filterOpenFrom = string.Empty;
+    private string _filterOpenTo = string.Empty;
+    private string _sortBy = "name";
+    private bool _showAdvancedFilters;
+
+    private int _activeFilterCount => CountActiveFilters();
 
     private IReadOnlyList<int> _paginationSequence => BuildPaginationSequence();
 
@@ -197,11 +287,18 @@
                 .Select(name => name.Trim())
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
+            _availableDistricts = _facilities
+                .Select(f => ExtractDistrict(f.Address))
+                .Where(d => !string.IsNullOrWhiteSpace(d))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(d => d)
+                .ToList();
+
             ApplyFilters();
         }
         catch (Exception ex)
         {
-            _error = "Failed to load fields: " + ex.Message;
+            _error = "Không thể tải danh sách sân: " + ex.Message;
         }
         finally
         {
@@ -213,6 +310,7 @@
     {
         var query = _facilities.AsEnumerable();
 
+        // Text search
         if (!string.IsNullOrWhiteSpace(_searchTerm))
         {
             var term = _searchTerm.Trim().ToLowerInvariant();
@@ -225,14 +323,125 @@
             );
         }
 
+        // Category filter
         if (!string.Equals(_selectedCategory, "all", StringComparison.OrdinalIgnoreCase))
         {
             query = query.Where(f => f.CategoryFields.Any(c => string.Equals(c.CategoryFieldName, _selectedCategory, StringComparison.OrdinalIgnoreCase)));
         }
 
+        // District filter
+        if (!string.Equals(_selectedDistrict, "all", StringComparison.OrdinalIgnoreCase))
+        {
+            query = query.Where(f => string.Equals(ExtractDistrict(f.Address), _selectedDistrict, StringComparison.OrdinalIgnoreCase));
+        }
+
+        // Currently open filter
+        if (_onlyCurrentlyOpen)
+        {
+            var now = TimeOnly.FromDateTime(DateTime.Now);
+            query = query.Where(f =>
+            {
+                if (string.IsNullOrWhiteSpace(f.OpenTime) || string.IsNullOrWhiteSpace(f.CloseTime))
+                    return false;
+                if (!TimeOnly.TryParse(f.OpenTime, out var open) || !TimeOnly.TryParse(f.CloseTime, out var close))
+                    return false;
+                return now >= open && now <= close;
+            });
+        }
+
+        // Open time range filter
+        if (!string.IsNullOrWhiteSpace(_filterOpenFrom) && TimeOnly.TryParse(_filterOpenFrom, out var fromTime))
+        {
+            query = query.Where(f =>
+            {
+                if (string.IsNullOrWhiteSpace(f.OpenTime)) return false;
+                return TimeOnly.TryParse(f.OpenTime, out var open) && open <= fromTime;
+            });
+        }
+
+        if (!string.IsNullOrWhiteSpace(_filterOpenTo) && TimeOnly.TryParse(_filterOpenTo, out var toTime))
+        {
+            query = query.Where(f =>
+            {
+                if (string.IsNullOrWhiteSpace(f.CloseTime)) return false;
+                return TimeOnly.TryParse(f.CloseTime, out var close) && close >= toTime;
+            });
+        }
+
+        // Sort
+        query = _sortBy switch
+        {
+            "name_desc" => query.OrderByDescending(f => f.Name),
+            "district" => query.OrderBy(f => ExtractDistrict(f.Address) ?? ""),
+            _ => query.OrderBy(f => f.Name),
+        };
+
         _filteredFacilities = query.ToList();
         _totalPages = Math.Max(1, (int)Math.Ceiling((double)_filteredFacilities.Count / PageSize));
         _currentPage = Math.Min(_currentPage, _totalPages);
+    }
+
+    private static string ExtractDistrict(string? address)
+    {
+        if (string.IsNullOrWhiteSpace(address)) return string.Empty;
+
+        // Try to extract "Quận X" or "Huyện X" or district name from Da Nang addresses
+        // Typical format: "..., Quận Hải Châu, Đà Nẵng" or "..., Cẩm Lệ, Đà Nẵng"
+        var parts = address.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+
+        // Da Nang districts
+        string[] knownDistricts = [
+            "Hải Châu", "Thanh Khê", "Sơn Trà", "Ngũ Hành Sơn",
+            "Liên Chiểu", "Cẩm Lệ", "Hòa Vang"
+        ];
+
+        foreach (var part in parts)
+        {
+            foreach (var district in knownDistricts)
+            {
+                if (part.Contains(district, StringComparison.OrdinalIgnoreCase))
+                {
+                    return district;
+                }
+            }
+        }
+
+        // Fallback: second-to-last part (before city name)
+        if (parts.Length >= 2)
+        {
+            return parts[^2].Trim();
+        }
+
+        return string.Empty;
+    }
+
+    private int CountActiveFilters()
+    {
+        var count = 0;
+        if (!string.Equals(_selectedCategory, "all", StringComparison.OrdinalIgnoreCase)) count++;
+        if (!string.Equals(_selectedDistrict, "all", StringComparison.OrdinalIgnoreCase)) count++;
+        if (_onlyCurrentlyOpen) count++;
+        if (!string.IsNullOrWhiteSpace(_filterOpenFrom)) count++;
+        if (!string.IsNullOrWhiteSpace(_filterOpenTo)) count++;
+        if (_sortBy != "name") count++;
+        return count;
+    }
+
+    private void ToggleAdvancedFilters()
+    {
+        _showAdvancedFilters = !_showAdvancedFilters;
+    }
+
+    private void ClearAllFilters()
+    {
+        _selectedCategory = "all";
+        _selectedDistrict = "all";
+        _onlyCurrentlyOpen = false;
+        _filterOpenFrom = string.Empty;
+        _filterOpenTo = string.Empty;
+        _sortBy = "name";
+        _currentPage = 1;
+        ApplyFilters();
     }
 
     private void SetViewMode(bool grid)
@@ -247,11 +456,40 @@
         await LoadFacilitiesAsync();
     }
 
-    private Task OnFilterChanged(ChangeEventArgs _)
+    private void OnFilterApplied()
     {
         _currentPage = 1;
         ApplyFilters();
-        return Task.CompletedTask;
+    }
+
+    private void OnCategoryChanged(ChangeEventArgs e)
+    {
+        _selectedCategory = e.Value?.ToString() ?? "all";
+        OnFilterApplied();
+    }
+
+    private void OnDistrictChanged(ChangeEventArgs e)
+    {
+        _selectedDistrict = e.Value?.ToString() ?? "all";
+        OnFilterApplied();
+    }
+
+    private void OnOpenFromChanged(ChangeEventArgs e)
+    {
+        _filterOpenFrom = e.Value?.ToString() ?? string.Empty;
+        OnFilterApplied();
+    }
+
+    private void OnOpenToChanged(ChangeEventArgs e)
+    {
+        _filterOpenTo = e.Value?.ToString() ?? string.Empty;
+        OnFilterApplied();
+    }
+
+    private void OnSortChanged(ChangeEventArgs e)
+    {
+        _sortBy = e.Value?.ToString() ?? "name";
+        OnFilterApplied();
     }
 
     private void ChangePage(int newPage)
@@ -273,11 +511,6 @@
         }
 
         NavigationManager.NavigateTo(uri, replace: true);
-    }
-
-    private void SetSearchTerm(string search)
-    {
-        _searchTerm = search;
     }
 
     private IReadOnlyList<int> BuildPaginationSequence()

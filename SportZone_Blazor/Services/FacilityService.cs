@@ -63,6 +63,23 @@ public sealed class FacilityService : IFacilityService
         }
     }
 
+    public async Task<IReadOnlyList<ServiceModel>> GetServicesForFacilityAsync(int facilityId, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var response = await _httpClient.GetAsync($"api/Service/facility/{facilityId}", cancellationToken);
+            response.EnsureSuccessStatusCode();
+
+            var envelope = await response.Content.ReadFromJsonAsync<ApiResponse<List<ServiceModel>>>(SerializerOptions, cancellationToken);
+            return (IReadOnlyList<ServiceModel>)(envelope?.Data ?? new List<ServiceModel>());
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to fetch services for facility {FacilityId}", facilityId);
+            return Array.Empty<ServiceModel>();
+        }
+    }
+
     public async Task<IReadOnlyList<FacilitySummaryModel>> GetFacilitiesAsync(string? searchTerm = null, CancellationToken cancellationToken = default)
     {
         try

@@ -3,7 +3,10 @@
 @inject IFacilityService FacilityService
 @inject IFieldService FieldService
 @inject IBookingService BookingService
+@inject IDiscountService DiscountService
+@inject ApiSettings ApiSettings
 @using System.ComponentModel.DataAnnotations
+@using SportZone_Blazor.Models
 @using SportZone_Blazor.Services
 
 <PageTitle>Đặt lịch sân - SportZone</PageTitle>
@@ -187,6 +190,55 @@
                         }
                     </section>
 
+                    @* === DỊCH VỤ ĐI KÈM === *@
+                    <section class="services-card">
+                        <div class="services-card__header">
+                            <h3>Dịch vụ đi kèm</h3>
+                            <p>Chọn dịch vụ bổ sung để nâng cao trải nghiệm.</p>
+                        </div>
+
+                        @if (_availableServices.Any())
+                        {
+                            <div class="services-list">
+                                @foreach (var service in _availableServices.Where(s => string.Equals(s.Status, "Active", StringComparison.OrdinalIgnoreCase)))
+                                {
+                                    var qty = _selectedServiceQuantities.GetValueOrDefault(service.ServiceId, 0);
+                                    <div class="service-item @(qty > 0 ? "service-item--selected" : "")">
+                                        @if (!string.IsNullOrEmpty(service.Image))
+                                        {
+                                            <img class="service-item__img" src="@ImageUrlHelper.Resolve(service.Image, ApiSettings.BaseUrl)" alt="@service.ServiceName" loading="lazy" />
+                                        }
+                                        <div class="service-item__info">
+                                            <strong>@service.ServiceName</strong>
+                                            @if (!string.IsNullOrEmpty(service.Description))
+                                            {
+                                                <small>@service.Description</small>
+                                            }
+                                            <span class="service-item__price">@(service.Price?.ToString("N0") ?? "0") VNĐ</span>
+                                        </div>
+                                        <div class="service-item__qty">
+                                            <button type="button" class="qty-btn" @onclick="() => ChangeServiceQty(service.ServiceId, -1)" disabled="@(qty == 0)">-</button>
+                                            <span class="qty-value">@qty</span>
+                                            <button type="button" class="qty-btn" @onclick="() => ChangeServiceQty(service.ServiceId, 1)">+</button>
+                                        </div>
+                                    </div>
+                                }
+                            </div>
+
+                            @if (GetServiceTotal() > 0)
+                            {
+                                <div class="services-total">
+                                    <span>Tổng dịch vụ:</span>
+                                    <strong>@GetServiceTotal().ToString("N0") VNĐ</strong>
+                                </div>
+                            }
+                        }
+                        else
+                        {
+                            <p class="services-empty">Hiện không có dịch vụ khả dụng cho cơ sở này.</p>
+                        }
+                    </section>
+
                     @if (!string.IsNullOrEmpty(_alert))
                     {
                         <div class="alert-banner">@_alert</div>
@@ -218,6 +270,34 @@
                             </div>
                         </section>
 
+                        @* === MÃ KHUYẾN MÃI === *@
+                        <section class="discount-card">
+                            <h3>Mã khuyến mãi</h3>
+                            <div class="discount-form">
+                                <input type="text" @bind="_discountCode" placeholder="Nhập mã khuyến mãi" class="contact-input" />
+                                <button type="button" class="btn-apply" @onclick="ApplyDiscount" disabled="@(_applyingDiscount || string.IsNullOrWhiteSpace(_discountCode))">
+                                    @(_applyingDiscount ? "Đang kiểm tra..." : "Áp dụng")
+                                </button>
+                            </div>
+
+                            @if (_appliedDiscount is not null)
+                            {
+                                <div class="discount-applied">
+                                    <div class="discount-applied__info">
+                                        <strong>@_appliedDiscount.Code</strong>
+                                        <span>@_appliedDiscount.Description</span>
+                                        <span class="discount-applied__percent">Giảm @(_appliedDiscount.DiscountPercentage?.ToString("0.##"))%</span>
+                                    </div>
+                                    <button type="button" class="discount-remove" @onclick="RemoveDiscount">Xóa</button>
+                                </div>
+                            }
+
+                            @if (!string.IsNullOrEmpty(_discountError))
+                            {
+                                <p class="discount-error">@_discountError</p>
+                            }
+                        </section>
+
                         <section class="summary-card">
                             <h3>Tóm tắt đặt sân</h3>
 
@@ -240,8 +320,29 @@
                                         <span class="summary-key">Thời lượng</span>
                                         <span class="summary-value">@GetSelectedDuration()</span>
                                     </div>
+                                    <div class="summary-row">
+                                        <span class="summary-key">Tiền sân</span>
+                                        <span class="summary-value">@GetSlotTotal().ToString("N0") VNĐ</span>
+                                    </div>
+
+                                    @if (GetServiceTotal() > 0)
+                                    {
+                                        <div class="summary-row">
+                                            <span class="summary-key">Dịch vụ</span>
+                                            <span class="summary-value">@GetServiceTotal().ToString("N0") VNĐ</span>
+                                        </div>
+                                    }
+
+                                    @if (_appliedDiscount is not null)
+                                    {
+                                        <div class="summary-row summary-row--discount">
+                                            <span class="summary-key">Giảm giá (@(_appliedDiscount.DiscountPercentage?.ToString("0.##"))%)</span>
+                                            <span class="summary-value">-@GetDiscountAmount().ToString("N0") VNĐ</span>
+                                        </div>
+                                    }
+
                                     <div class="summary-total">
-                                        <span>Tổng tiền</span>
+                                        <span>Tổng thanh toán</span>
                                         <strong>@GetTotalPrice().ToString("N0") VNĐ</strong>
                                     </div>
                                 </div>
@@ -253,8 +354,8 @@
 
                             <button type="submit"
                                     class="btn-confirm"
-                                    disabled="_booking || !_selectedSlotIds.Any()">
-                                @_booking ? "Đang xử lý..." : "Xác nhận đặt sân"
+                                    disabled="@(_booking || !_selectedSlotIds.Any())">
+                                @(_booking ? "Đang xử lý..." : "Xác nhận đặt sân")
                             </button>
                         </section>
                     </div>
@@ -273,6 +374,16 @@
     private readonly List<FieldScheduleModel> _selectedSlots = new();
     private readonly HashSet<int> _selectedSlotIds = new();
     private readonly List<FieldScheduleModel> _availableSlots = new();
+
+    // Services
+    private List<ServiceModel> _availableServices = new();
+    private readonly Dictionary<int, int> _selectedServiceQuantities = new();
+
+    // Discount
+    private string _discountCode = string.Empty;
+    private DiscountModel? _appliedDiscount;
+    private bool _applyingDiscount;
+    private string? _discountError;
 
     private bool _loading = true;
     private bool _scheduleLoading;
@@ -293,12 +404,20 @@
     {
         _loading = true;
         _fields.Clear();
+        _availableServices.Clear();
+        _selectedServiceQuantities.Clear();
         _facility = await FacilityService.GetFacilityAsync(FacilityId);
 
         if (_facility is not null)
         {
-            var fields = await FieldService.GetFieldsForFacilityAsync(FacilityId);
-            _fields.AddRange(fields);
+            var fieldsTask = FieldService.GetFieldsForFacilityAsync(FacilityId);
+            var servicesTask = FacilityService.GetServicesForFacilityAsync(FacilityId);
+
+            await Task.WhenAll(fieldsTask, servicesTask);
+
+            _fields.AddRange(fieldsTask.Result);
+            _availableServices = servicesTask.Result.ToList();
+
             _selectedFieldId = _fields.FirstOrDefault()?.FieldId;
             await LoadScheduleAsync();
         }
@@ -368,11 +487,90 @@
         }
     }
 
+    // === Service methods ===
+    private void ChangeServiceQty(int serviceId, int delta)
+    {
+        var current = _selectedServiceQuantities.GetValueOrDefault(serviceId, 0);
+        var newQty = Math.Max(0, current + delta);
+        if (newQty == 0)
+            _selectedServiceQuantities.Remove(serviceId);
+        else
+            _selectedServiceQuantities[serviceId] = newQty;
+    }
+
+    private decimal GetServiceTotal()
+    {
+        return _selectedServiceQuantities.Sum(kvp =>
+        {
+            var service = _availableServices.FirstOrDefault(s => s.ServiceId == kvp.Key);
+            return (service?.Price ?? 0) * kvp.Value;
+        });
+    }
+
+    // === Discount methods ===
+    private async Task ApplyDiscount()
+    {
+        if (string.IsNullOrWhiteSpace(_discountCode))
+            return;
+
+        _applyingDiscount = true;
+        _discountError = null;
+
+        try
+        {
+            var discount = await DiscountService.ValidateCodeAsync(FacilityId, _discountCode.Trim());
+            if (discount is not null)
+            {
+                _appliedDiscount = discount;
+                _discountError = null;
+            }
+            else
+            {
+                _discountError = "Mã khuyến mãi không hợp lệ hoặc đã hết hạn.";
+            }
+        }
+        catch
+        {
+            _discountError = "Không thể kiểm tra mã khuyến mãi. Vui lòng thử lại.";
+        }
+        finally
+        {
+            _applyingDiscount = false;
+        }
+    }
+
+    private void RemoveDiscount()
+    {
+        _appliedDiscount = null;
+        _discountCode = string.Empty;
+        _discountError = null;
+    }
+
+    private decimal GetDiscountAmount()
+    {
+        if (_appliedDiscount?.DiscountPercentage is not { } pct)
+            return 0;
+
+        var subtotal = GetSlotTotal() + GetServiceTotal();
+        return Math.Round(subtotal * pct / 100, 0);
+    }
+
+    // === Price calculation ===
+    private decimal GetSlotTotal() => _selectedSlots.Sum(s => s.Price ?? 0m);
+
+    private decimal GetTotalPrice()
+    {
+        var subtotal = GetSlotTotal() + GetServiceTotal();
+        subtotal -= GetDiscountAmount();
+        return Math.Max(0, subtotal);
+    }
+
+    // === Submit ===
     private async Task SubmitBooking()
     {
         if (_selectedFieldId is null || !_selectedSlotIds.Any())
         {
-            _alert = "Select at least one available slot.";
+            _alert = "Vui lòng chọn ít nhất một khung giờ.";
             return;
         }
 
@@ -381,6 +579,11 @@
 
         try
         {
+            var serviceIds = _selectedServiceQuantities
+                .Where(kvp => kvp.Value > 0)
+                .SelectMany(kvp => Enumerable.Repeat(kvp.Key, kvp.Value))
+                .ToList();
+
             var request = new BookingRequestModel
             {
                 FieldId = _selectedFieldId,
@@ -388,18 +591,22 @@
                 GuestName = _form.GuestName,
                 GuestPhone = _form.GuestPhone,
                 Notes = _form.Notes,
-                SelectedSlotIds = _selectedSlotIds.ToList()
+                SelectedSlotIds = _selectedSlotIds.ToList(),
+                ServiceIds = serviceIds.Count > 0 ? serviceIds : null,
+                DiscountId = _appliedDiscount?.DiscountId
             };
 
             await BookingService.CreateBookingAsync(request);
 
-            _alert = "Booking created successfully!";
+            _alert = "Đặt sân thành công!";
             await LoadScheduleAsync();
             _form.Reset();
+            _selectedServiceQuantities.Clear();
+            RemoveDiscount();
         }
         catch (Exception ex)
         {
-            _alert = $"Booking failed: {ex.Message}";
+            _alert = $"Đặt sân thất bại: {ex.Message}";
         }
         finally
         {
@@ -503,8 +710,6 @@
         };
     }
 
-    private decimal GetTotalPrice() => _selectedSlots.Sum(s => s.Price ?? 0m);
-
     private string GetStatusBadgeClass(string status)
     {
         return status?.ToLowerInvariant() switch
@@ -534,7 +739,7 @@
         public string GuestName { get; set; } = string.Empty;
 
         [Required]
-        [RegularExpression(@"^0[0-9]{9}$", ErrorMessage = "Phone number must contain 10 digits and start with 0.")]
+        [RegularExpression(@"^0[0-9]{9}$", ErrorMessage = "Số điện thoại phải gồm 10 chữ số và bắt đầu bằng 0.")]
         public string GuestPhone { get; set; } = string.Empty;
 
         public string? Notes { get; set; }

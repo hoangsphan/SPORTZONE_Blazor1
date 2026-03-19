@@ -1,4 +1,6 @@
 @using SportZone_Blazor.Models
+@using SportZone_Blazor.Services
+@inject ApiSettings ApiSettings
 
 <article class="field-card">
     <div class="field-card__image">
@@ -62,7 +64,7 @@
     [Parameter]
     public EventCallback<FacilitySummaryModel> BookClicked { get; set; }
 
-    private string PrimaryImage => Field.ImageUrls.FirstOrDefault() ?? "https://placehold.co/600x400?text=SportZone";
+    private string PrimaryImage => ImageUrlHelper.Resolve(Field.ImageUrls.FirstOrDefault(), ApiSettings.BaseUrl);
 
     private bool IsAvailable => true; // This can be determined based on Field properties
 
